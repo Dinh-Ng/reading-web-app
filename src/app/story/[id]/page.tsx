@@ -38,6 +38,13 @@ export default function StoryPage() {
   const [chapterIndex, setChapterIndex] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Dirty state tracking: snapshot of values when modal was opened
+  const [initialChapterSnapshot, setInitialChapterSnapshot] = useState({ title: "", content: "", index: "" });
+  const isChapterDirty =
+    chapterTitle !== initialChapterSnapshot.title ||
+    chapterContent !== initialChapterSnapshot.content ||
+    chapterIndex !== initialChapterSnapshot.index;
+
   // Reading progress
   const [readingProgress, setReadingProgress] = useState<ReadingProgress | null>(null);
 
@@ -142,6 +149,7 @@ export default function StoryPage() {
     setChapterContent("");
     setChapterIndex("");
     setEditingChapterId(null);
+    setInitialChapterSnapshot({ title: "", content: "", index: "" });
     setIsChapterModalOpen(true);
   };
 
@@ -151,16 +159,25 @@ export default function StoryPage() {
     setChapterContent(chapter.content);
     setChapterIndex(chapter.index?.toString() ?? "");
     setEditingChapterId(chapter.id);
+    setInitialChapterSnapshot({
+      title: chapter.title,
+      content: chapter.content,
+      index: chapter.index?.toString() ?? "",
+    });
     setIsChapterModalOpen(true);
   };
 
-  const closeChapterModal = () => {
+  const closeChapterModal = (force = false) => {
+    if (!force && isChapterDirty) {
+      if (!confirm("Bạn có chắc muốn thoát? Mọi thay đổi chưa lưu sẽ bị mất.")) return;
+    }
     setIsChapterModalOpen(false);
     setChapterTitle("");
     setChapterContent("");
     setChapterIndex("");
     setEditingChapterId(null);
     setIsSubmitting(false);
+    setInitialChapterSnapshot({ title: "", content: "", index: "" });
   };
 
   const createChapter = async () => {
@@ -199,7 +216,7 @@ export default function StoryPage() {
       });
       setChapters(list);
       updateCachedChapterCount(story.id, list.length);
-      closeChapterModal();
+      closeChapterModal(true);
     } catch (e) {
       console.error(e);
     } finally {
@@ -236,7 +253,7 @@ export default function StoryPage() {
         return at.localeCompare(bt);
       });
       setChapters(list);
-      closeChapterModal();
+      closeChapterModal(true);
     } catch (e) {
       console.error(e);
     } finally {
@@ -603,14 +620,14 @@ export default function StoryPage() {
           aria-modal="true"
           aria-label={chapterMode === "create" ? "Thêm chương mới" : "Sửa chương"}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fadeIn p-4 overflow-y-auto"
-          onClick={closeChapterModal}
+          onClick={() => closeChapterModal()}
         >
           <div
             className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-zinc-900 p-6 sm:p-8 shadow-2xl animate-scaleIn border border-zinc-200/80 dark:border-zinc-800/80"
             onClick={(e) => e.stopPropagation()}
           >
             <button
-              onClick={closeChapterModal}
+              onClick={() => closeChapterModal()}
               className="absolute right-4 top-4 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors w-9 h-9 flex items-center justify-center rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 z-10"
               aria-label="Đóng"
             >
@@ -677,7 +694,7 @@ export default function StoryPage() {
             <div className="mt-6 sm:mt-8 flex gap-3">
               <button
                 type="button"
-                onClick={closeChapterModal}
+                onClick={() => closeChapterModal()}
                 className="flex-1 min-h-[44px] rounded-xl border border-zinc-300 dark:border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all active:scale-98"
               >
                 Hủy
