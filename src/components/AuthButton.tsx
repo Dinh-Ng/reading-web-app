@@ -1,16 +1,46 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { auth, googleProvider } from "@/lib/firebase";
-import { onAuthStateChanged, signInWithRedirect, getRedirectResult, signOut, type User } from "firebase/auth";
+import {
+  browserLocalPersistence,
+  getRedirectResult,
+  onAuthStateChanged,
+  setPersistence,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from "firebase/auth";
 
 interface HeaderRightProps {
   onOpenAddStory?: () => void;
 }
 
+function getFirebaseErrorInfo(error: unknown): { code: string; message: string } {
+  if (typeof error === "object" && error !== null) {
+    const record = error as { code?: unknown; message?: unknown };
+    return {
+      code: typeof record.code === "string" ? record.code : "",
+      message: typeof record.message === "string" ? record.message : "",
+    };
+  }
+  return { code: "", message: "" };
+}
+
+function formatAuthErrorMessage(code: string): string {
+  if (code === "auth/unauthorized-domain") {
+    return "Tên miền hiện tại chưa được thêm vào Authorized domains trên Firebase Console.";
+  }
+  return code ? `Đăng nhập thất bại (${code}).` : "Đăng nhập thất bại.";
+}
+
 export default function HeaderRight({ onOpenAddStory }: HeaderRightProps) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [authLoading, setAuthLoading] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const redirectCheckedRef = useRef(false);
 
   useEffect(() => {
     if (!auth) {
@@ -18,48 +48,102 @@ export default function HeaderRight({ onOpenAddStory }: HeaderRightProps) {
       return;
     }
 
-    getRedirectResult(auth)
-      .then((result) => {
-        if (result?.user) {
-          // onAuthStateChanged handles state update
-        }
-      })
-      .catch((error: any) => {
-        if (
-          error?.code !== "auth/cancelled-popup-request" &&
-          error?.code !== "auth/popup-closed-by-user"
-        ) {
-          console.error("Redirect login error:", error);
-        }
-      });
+    if (!redirectCheckedRef.current) {
+      redirectCheckedRef.current = true;
+      getRedirectResult(auth)
+        .then((result) => {
+          if (result?.user) {
+            setUser(result.user);
+            setAuthError(null);
+          }
+        })
+        .catch((error: unknown) => {
+          const { code, message } = getFirebaseErrorInfo(error);
+          console.error("Redirect login error:", code, message, error);
+          if (
+            code !== "auth/cancelled-popup-request" &&
+            code !== "auth/popup-closed-by-user"
+          ) {
+            setAuthError(formatAuthErrorMessage(code));
+          }
+        });
+    }
 
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
+      if (u) {
+        setAuthError(null);
+      }
       setLoading(false);
     });
     return () => unsub();
   }, []);
 
   const handleLogin = async () => {
-    if (!auth || authLoading) return;
-    setAuthLoading(true);
+    if (isSigningIn || isSigningOut) return;
+    if (!auth) {
+      setAuthError("Firebase chưa được cấu hình.");
+      return;
+    }
+
+    setAuthError(null);
+    setIsSigningIn(true);
     try {
-      await signInWithRedirect(auth, googleProvider);
-    } catch (error: any) {
-      console.error("Login error:", error);
-      setAuthLoading(false);
+      await setPersistence(auth, browserLocalPersistence);
+      const result = await signInWithPopup(auth, googleProvider);
+      if (result.user) {
+        setUser(result.user);
+      }
+    } catch (error: unknown) {
+      const { code, message } = getFirebaseErrorInfo(error);
+      console.error("Login error:", code, message, error);
+
+      if (
+        code === "auth/popup-blocked" ||
+        code === "auth/operation-not-supported-in-this-environment"
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectError: unknown) {
+          const redirectErr = getFirebaseErrorInfo(redirectError);
+          console.error(
+            "Redirect fallback login error:",
+            redirectErr.code,
+            redirectErr.message,
+            redirectError
+          );
+          setAuthError(formatAuthErrorMessage(redirectErr.code));
+          return;
+        }
+      }
+
+      if (
+        code === "auth/popup-closed-by-user" ||
+        code === "auth/cancelled-popup-request"
+      ) {
+        return;
+      }
+
+      setAuthError(formatAuthErrorMessage(code));
+    } finally {
+      setIsSigningIn(false);
     }
   };
 
   const handleLogout = async () => {
-    if (!auth || authLoading) return;
-    setAuthLoading(true);
+    if (!auth || isSigningIn || isSigningOut) return;
+    setAuthError(null);
+    setIsSigningOut(true);
     try {
       await signOut(auth);
-    } catch (error) {
-      console.error("Logout error:", error);
+      setUser(null);
+    } catch (error: unknown) {
+      const { code, message } = getFirebaseErrorInfo(error);
+      console.error("Logout error:", code, message, error);
+      setAuthError(code ? `Đăng xuất thất bại (${code}).` : "Đăng xuất thất bại.");
     } finally {
-      setAuthLoading(false);
+      setIsSigningOut(false);
     }
   };
 
@@ -72,7 +156,7 @@ export default function HeaderRight({ onOpenAddStory }: HeaderRightProps) {
   }
 
   return (
-    <div className="flex items-center gap-2 sm:gap-3">
+    <div className="relative flex items-center gap-2 sm:gap-3">
       {/* Add story button — only when logged in and callback provided */}
       {user && onOpenAddStory && (
         <button
@@ -107,8 +191,9 @@ export default function HeaderRight({ onOpenAddStory }: HeaderRightProps) {
             </span>
           </div>
           <button
+            type="button"
             onClick={handleLogout}
-            disabled={authLoading}
+            disabled={isSigningIn || isSigningOut}
             aria-label="Đăng xuất"
             className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-xs sm:text-sm font-medium hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 border border-zinc-200 dark:border-zinc-700 hover:border-red-200 dark:hover:border-red-800/50 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center gap-1.5"
           >
@@ -120,15 +205,16 @@ export default function HeaderRight({ onOpenAddStory }: HeaderRightProps) {
         </div>
       ) : (
         <button
+          type="button"
           onClick={handleLogin}
-          disabled={authLoading}
+          disabled={isSigningIn}
           aria-label="Đăng nhập với Google"
           className="min-h-[40px] px-4 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white text-xs sm:text-sm font-semibold shadow-md shadow-purple-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center gap-2"
         >
-          {authLoading ? (
+          {isSigningIn ? (
             <>
               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              <span className="hidden sm:inline">Đang chuyển hướng...</span>
+              <span className="hidden sm:inline">Đang đăng nhập...</span>
             </>
           ) : (
             <>
@@ -142,6 +228,23 @@ export default function HeaderRight({ onOpenAddStory }: HeaderRightProps) {
             </>
           )}
         </button>
+      )}
+
+      {authError && (
+        <div
+          role="alert"
+          className="absolute right-0 top-full mt-2 z-50 w-max max-w-[280px] sm:max-w-xs rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/95 px-3 py-2 text-xs text-red-700 dark:text-red-300 shadow-lg flex items-start gap-2"
+        >
+          <span className="leading-relaxed">{authError}</span>
+          <button
+            type="button"
+            onClick={() => setAuthError(null)}
+            aria-label="Đóng thông báo lỗi"
+            className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-200 font-bold leading-none px-1"
+          >
+            ×
+          </button>
+        </div>
       )}
     </div>
   );
