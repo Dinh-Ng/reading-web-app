@@ -48,6 +48,11 @@ export default function HeaderRight({ onOpenAddStory }: HeaderRightProps) {
       return;
     }
 
+    setPersistence(auth, browserLocalPersistence).catch((error: unknown) => {
+      const { code, message } = getFirebaseErrorInfo(error);
+      console.error("[Auth] setPersistence failed:", code, message, error);
+    });
+
     if (!redirectCheckedRef.current) {
       redirectCheckedRef.current = true;
       getRedirectResult(auth)
@@ -89,14 +94,14 @@ export default function HeaderRight({ onOpenAddStory }: HeaderRightProps) {
     setAuthError(null);
     setIsSigningIn(true);
     try {
-      await setPersistence(auth, browserLocalPersistence);
+      console.info("[Auth] starting signInWithPopup");
       const result = await signInWithPopup(auth, googleProvider);
       if (result.user) {
         setUser(result.user);
       }
     } catch (error: unknown) {
       const { code, message } = getFirebaseErrorInfo(error);
-      console.error("Login error:", code, message, error);
+      console.error("[Auth] failed", code, message, error);
 
       if (
         code === "auth/popup-blocked" ||
