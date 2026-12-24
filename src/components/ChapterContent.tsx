@@ -9,9 +9,8 @@ interface ChapterContentProps {
 
 export default function ChapterContent({ content }: ChapterContentProps) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [fontSize, setFontSize] = useState(18); // Default font size
+  const [fontSize, setFontSize] = useState(18);
 
-  // Load font size from localStorage on mount
   useEffect(() => {
     const savedFontSize = localStorage.getItem("reading-font-size");
     if (savedFontSize) {
@@ -22,7 +21,6 @@ export default function ChapterContent({ content }: ChapterContentProps) {
     }
   }, []);
 
-  // Save font size to localStorage when it changes
   const handleFontSizeChange = (size: number) => {
     setFontSize(size);
     localStorage.setItem("reading-font-size", size.toString());
@@ -43,17 +41,15 @@ export default function ChapterContent({ content }: ChapterContentProps) {
       }
 
       if (match[1]) {
-        // **bold** pattern matched
         parts.push(
-          <strong key={`bold-${currentIndex++}`} className="font-bold text-zinc-950 dark:text-white">
+          <strong key={`bold-${currentIndex++}`} className="font-semibold text-[var(--foreground)]">
             {match[2]}
           </strong>
         );
       } else if (match[3]) {
-        // "dialogue" pattern matched
         parts.push(
-          <span key={`dialogue-${currentIndex++}`} className="text-zinc-900 dark:text-zinc-100 font-medium">
-            "{match[4]}"
+          <span key={`dialogue-${currentIndex++}`} className="text-[var(--foreground)]">
+            &ldquo;{match[4]}&rdquo;
           </span>
         );
       }
@@ -70,40 +66,40 @@ export default function ChapterContent({ content }: ChapterContentProps) {
 
   const parseContent = (text: string) => {
     if (!text) return null;
-    const lines = text.split('\n');
+    const lines = text.split("\n");
     const elements: ReactNode[] = [];
 
     lines.forEach((rawLine, index) => {
       const line = rawLine.trim();
 
-      // Check for horizontal divider (---)
-      if (line === '---' || line === '***' || line === '___') {
+      if (line === "---" || line === "***" || line === "___") {
         elements.push(
-          <div key={`divider-${index}`} className="my-8 sm:my-10 flex items-center justify-center gap-3">
-            <span className="h-px bg-zinc-200 dark:bg-zinc-800 flex-1 max-w-[80px]" />
-            <span className="text-zinc-400 dark:text-zinc-600 text-xs tracking-widest">✦ ✦ ✦</span>
-            <span className="h-px bg-zinc-200 dark:bg-zinc-800 flex-1 max-w-[80px]" />
+          <div key={`divider-${index}`} className="my-10 flex items-center justify-center gap-3" aria-hidden="true">
+            <span className="h-px w-12 bg-[var(--border-strong)]" />
+            <span className="h-1 w-1 rounded-full bg-[var(--foreground-muted)]" />
+            <span className="h-px w-12 bg-[var(--border-strong)]" />
           </div>
         );
         return;
       }
 
-      // Check for header (##)
-      if (line.startsWith('##')) {
-        const headerText = line.replace(/^#+\s*/, '');
+      if (line.startsWith("##")) {
+        const headerText = line.replace(/^#+\s*/, "");
         elements.push(
-          <h2 key={`h2-${index}`} className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-white mt-8 mb-4 tracking-tight">
+          <h2 key={`h2-${index}`} className="mt-10 mb-4 font-serif text-[22px] font-medium leading-[1.3] text-[var(--foreground)]">
             {headerText}
           </h2>
         );
         return;
       }
 
-      // Check for quote/note (> )
-      if (line.startsWith('>')) {
-        const quoteText = line.replace(/^>\s*/, '');
+      if (line.startsWith(">")) {
+        const quoteText = line.replace(/^>\s*/, "");
         elements.push(
-          <blockquote key={`quote-${index}`} className="border-l-4 border-purple-500 pl-4 py-1.5 my-4 italic text-zinc-600 dark:text-zinc-400 bg-purple-50/40 dark:bg-purple-950/20 rounded-r-xl">
+          <blockquote
+            key={`quote-${index}`}
+            className="my-6 border-l-2 border-[var(--accent)] pl-4 py-1 text-[var(--foreground-secondary)]"
+          >
             {processInlineFormatting(quoteText)}
           </blockquote>
         );
@@ -113,7 +109,7 @@ export default function ChapterContent({ content }: ChapterContentProps) {
       if (line) {
         const processedLine = processInlineFormatting(rawLine.trim());
         elements.push(
-          <p key={`p-${index}`} className="mb-5 sm:mb-6 text-justify leading-relaxed">
+          <p key={`p-${index}`} className="mb-6 text-left leading-[1.85] sm:text-justify">
             {processedLine}
           </p>
         );
@@ -126,16 +122,14 @@ export default function ChapterContent({ content }: ChapterContentProps) {
   return (
     <div className="relative">
       <article
-        className="reading-content text-zinc-800 dark:text-zinc-200 select-text"
+        className="reading-content select-text text-[var(--foreground)]"
         style={{ fontSize: `${fontSize}px` }}
       >
         {parseContent(content)}
       </article>
 
-      {/* Floating Settings Button */}
       <FloatingSettingsButton onClick={() => setIsSettingsOpen(true)} />
 
-      {/* Reading Settings Popup */}
       <ReadingSettings
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}

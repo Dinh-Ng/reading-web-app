@@ -137,6 +137,7 @@ export default function StoryPage() {
     try {
       await updateDoc(doc(db, "stories", story.id), updates);
       const { updatedAt: _ts, ...localUpdates } = updates;
+      void _ts;
       setStory({ ...story, ...localUpdates, updatedAt: Date.now() });
       updateCachedStory(story.id, { ...localUpdates, updatedAt: Date.now() });
       closeStoryModal();
@@ -308,10 +309,10 @@ export default function StoryPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-zinc-50 via-purple-50/30 to-pink-50/30 dark:from-zinc-950 dark:via-purple-950/20 dark:to-pink-950/20 flex items-center justify-center">
+      <div className="flex min-h-[calc(100vh-56px)] items-center justify-center bg-[var(--background)]">
         <div className="text-center">
-          <div className="w-16 h-16 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-zinc-600 dark:text-zinc-400">Đang tải truyện…</p>
+          <div className="mx-auto mb-4 h-6 w-6 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent)]" />
+          <p className="text-[14px] text-[var(--foreground-secondary)]">Đang tải truyện</p>
         </div>
       </div>
     );
@@ -319,223 +320,218 @@ export default function StoryPage() {
 
   if (!story) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-zinc-50 via-purple-50/30 to-pink-50/30 dark:from-zinc-950 dark:via-purple-950/20 dark:to-pink-950/20 flex items-center justify-center">
+      <div className="flex min-h-[calc(100vh-56px)] items-center justify-center bg-[var(--background)] px-4">
         <div className="text-center">
-          <div className="w-20 h-20 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mx-auto mb-4">
-            <svg className="w-10 h-10 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Không tìm thấy truyện</h2>
-          <Link href="/" className="text-purple-600 dark:text-purple-400 hover:underline">
-            ← Quay lại trang chủ
+          <h2 className="font-serif text-[22px] font-medium text-[var(--foreground)]">
+            Không tìm thấy truyện
+          </h2>
+          <Link
+            href="/"
+            className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)]"
+          >
+            Quay lại thư viện
           </Link>
         </div>
       </div>
     );
   }
 
+  const hasValidProgress = Boolean(
+    readingProgress && chapters.some((c) => c.id === readingProgress.chapterId)
+  );
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-zinc-50 via-purple-50/20 to-pink-50/20 dark:from-zinc-950 dark:via-purple-950/15 dark:to-pink-950/15">
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8">
+    <div className="min-h-screen bg-[var(--background)]">
+      <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
         {/* Back Link */}
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-zinc-600 dark:text-zinc-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors mb-6 group min-h-[40px] px-2 -mx-2 rounded-xl focus-visible:ring-2 focus-visible:ring-purple-500"
+          className="mb-6 inline-flex h-8 items-center gap-1.5 rounded-lg px-1 -ml-1 text-[13px] font-medium text-[var(--foreground-secondary)] transition-colors hover:text-[var(--foreground)]"
         >
-          <svg className="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 19l-7-7 7-7" />
           </svg>
-          Quay lại danh sách truyện
+          Thư viện
         </Link>
 
         {/* Story Header */}
-        <div className="relative bg-white dark:bg-zinc-900 rounded-3xl shadow-sm hover:shadow-md transition-shadow p-6 sm:p-8 mb-6 sm:mb-8 border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden animate-slideUp">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-purple-500/10 to-pink-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-          <div className="relative flex flex-col md:flex-row md:items-start justify-between gap-6">
-            <div className="flex-1 min-w-0">
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-zinc-900 dark:text-white mb-4 leading-tight tracking-tight break-words">
+        <section className="mb-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--shadow-sm)] sm:p-8">
+          <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+            <div className="min-w-0 flex-1">
+              <h1 className="font-serif text-[28px] font-medium leading-[1.2] tracking-tight text-[var(--foreground)] break-words sm:text-[34px]">
                 {story.title}
               </h1>
-              <div className="flex flex-wrap gap-2.5 sm:gap-3 text-xs sm:text-sm">
-                {story.author && (
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/50 dark:border-zinc-700/50">
-                    <svg className="w-4 h-4 text-purple-600 dark:text-purple-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                    {story.authorLink ? (
-                      <a href={story.authorLink} target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:underline dark:text-purple-400 font-medium truncate max-w-[200px]">
-                        {story.author}
-                      </a>
-                    ) : (
-                      <span className="font-medium text-zinc-700 dark:text-zinc-300 truncate max-w-[200px]">{story.author}</span>
-                    )}
-                  </div>
-                )}
-                {story.source && (
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/50 dark:border-zinc-700/50">
-                    <svg className="w-4 h-4 text-pink-600 dark:text-pink-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                    </svg>
-                    <span className="font-medium text-zinc-700 dark:text-zinc-300 truncate max-w-[200px]">{story.source}</span>
-                  </div>
-                )}
-              </div>
+
+              {(story.author || story.source) && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-[var(--foreground-secondary)]">
+                  {story.author && (
+                    <span>
+                      Tác giả:{" "}
+                      {story.authorLink ? (
+                        <a
+                          href={story.authorLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-[var(--accent)] hover:underline"
+                        >
+                          {story.author}
+                        </a>
+                      ) : (
+                        <span className="font-medium text-[var(--foreground)]">{story.author}</span>
+                      )}
+                    </span>
+                  )}
+                  {story.source && (
+                    <span>
+                      Nguồn: <span className="text-[var(--foreground)]">{story.source}</span>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="flex flex-wrap gap-2.5 sm:gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-zinc-100 dark:border-zinc-800">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4 md:border-t-0 md:pt-0">
               <button
                 type="button"
                 onClick={openStoryEditModal}
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-blue-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 min-h-[44px]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-raised)]"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                <svg className="h-4 w-4 text-[var(--foreground-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                 </svg>
                 Sửa truyện
               </button>
               <button
                 type="button"
                 onClick={deleteStory}
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-pink-600 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-red-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 min-h-[44px]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 text-[13px] font-medium text-[var(--negative)] transition-colors hover:border-[var(--negative)]/30 hover:bg-[var(--negative-soft)]"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                 </svg>
                 Xóa truyện
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Continue Reading Section */}
-        {readingProgress && chapters.some(c => c.id === readingProgress.chapterId) && (
-          <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-red-500 rounded-3xl shadow-xl p-6 sm:p-8 mb-6 sm:mb-8 text-white animate-slideUp">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex-1 min-w-0">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-semibold mb-2.5">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span>Tiếp tục đọc gần đây</span>
-                </div>
-                <h3 className="text-lg sm:text-xl font-bold mb-1 truncate">
-                  {readingProgress.chapterIndex != null ? `Chương ${readingProgress.chapterIndex}: ` : ''}{readingProgress.chapterTitle}
-                </h3>
-                <p className="text-xs sm:text-sm text-white/80">
-                  Lần đọc trước: {new Date(readingProgress.timestamp).toLocaleDateString('vi-VN')}
+          {/* Continue Reading Callout */}
+          {hasValidProgress && readingProgress && (
+            <div className="mt-6 flex flex-col gap-4 rounded-lg border border-[var(--border)] border-l-2 border-l-[var(--accent)] bg-[var(--background)] px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-[12px] font-medium text-[var(--accent)]">
+                  Đang đọc dở
+                </p>
+                <p className="mt-1 truncate font-serif text-[17px] font-medium text-[var(--foreground)]">
+                  {readingProgress.chapterIndex != null ? `Chương ${readingProgress.chapterIndex}: ` : ""}
+                  {readingProgress.chapterTitle}
+                </p>
+                <p className="mt-0.5 text-[12px] text-[var(--foreground-muted)] tabular-nums">
+                  Cập nhật {new Date(readingProgress.timestamp).toLocaleDateString("vi-VN")}
                 </p>
               </div>
               <Link
                 href={`/story/${story.id}/chapter/${readingProgress.chapterId}`}
-                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 rounded-2xl bg-white text-purple-700 font-bold text-xs sm:text-sm shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 whitespace-nowrap min-h-[46px] w-full sm:w-auto"
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-[13px] font-medium text-[var(--accent-foreground)] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-[var(--accent-hover)] active:scale-[0.98]"
               >
-                <svg className="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                Đọc tiếp
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5l7 7-7 7" />
                 </svg>
-                Đọc tiếp ngay
               </Link>
             </div>
-          </div>
-        )}
+          )}
+        </section>
 
         {/* Chapters Section */}
-        <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-sm p-6 sm:p-8 border border-zinc-200/80 dark:border-zinc-800/80 animate-slideUp">
-          <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
-            <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-white flex items-center gap-3">
-              <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-md shadow-purple-500/20 text-white">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)]">
+          <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] px-5 py-4 sm:px-6">
+            <div className="flex items-baseline gap-2">
+              <h2 className="font-serif text-[20px] font-medium text-[var(--foreground)]">
+                Mục lục
+              </h2>
+              <span className="text-[13px] text-[var(--foreground-muted)] tabular-nums">
+                {chapters.length} chương
               </span>
-              <span>Danh sách chương</span>
-              <span className="text-sm font-normal text-zinc-500 dark:text-zinc-400">({chapters.length})</span>
-            </h2>
+            </div>
             <button
               type="button"
               onClick={openCreateChapterModal}
-              className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-green-600 to-emerald-600 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-green-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 min-h-[44px]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--foreground)] px-3 text-[13px] font-medium text-[var(--surface)] transition-[opacity,transform] duration-150 ease-[var(--ease-out)] hover:opacity-90 active:scale-[0.98]"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 5v14m7-7H5" />
               </svg>
               Thêm chương
             </button>
           </div>
 
           {chapters.length === 0 ? (
-            <div className="text-center py-14 bg-zinc-50 dark:bg-zinc-800/40 rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-700">
-              <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
-                <svg className="w-8 h-8 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
-              </div>
-              <h3 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-1">Chưa có chương nào</h3>
-              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-                Nhấn nút &ldquo;Thêm chương&rdquo; để tải lên nội dung đầu tiên.
+            <div className="px-6 py-16 text-center">
+              <h3 className="font-serif text-[18px] font-medium text-[var(--foreground)]">
+                Chưa có chương nào
+              </h3>
+              <p className="mt-1 text-[14px] text-[var(--foreground-secondary)]">
+                Nhấn “Thêm chương” để thêm nội dung đầu tiên
               </p>
             </div>
           ) : (
-            <div className="grid gap-2.5 sm:gap-3">
-              {chapters.map((c, index) => (
-                <div
-                  key={c.id}
-                  className="group relative flex items-center justify-between p-3.5 sm:p-4 rounded-2xl bg-zinc-50/70 hover:bg-white dark:bg-zinc-800/40 dark:hover:bg-zinc-800 transition-all duration-200 border border-zinc-200/60 hover:border-purple-300 dark:border-zinc-800 dark:hover:border-purple-700/60 hover:shadow-md"
-                >
-                  <Link
-                    href={`/story/${story.id}/chapter/${c.id}`}
-                    className="flex-1 flex items-center gap-3 sm:gap-4 min-w-0"
+            <ul className="divide-y divide-[var(--border)]">
+              {chapters.map((c, index) => {
+                const isReading = readingProgress?.chapterId === c.id;
+                return (
+                  <li
+                    key={c.id}
+                    className={`group flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--background)] sm:px-6 ${
+                      isReading ? "bg-[var(--accent-soft)]/50" : ""
+                    }`}
                   >
-                    <div className="flex-shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-sm text-white font-bold text-sm sm:text-base">
-                      {c.index ?? index + 1}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors line-clamp-2 break-words">
-                          {c.title}
-                        </h3>
-                        {readingProgress && readingProgress.chapterId === c.id && (
-                          <span className="flex-shrink-0 px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white text-[10px] sm:text-xs font-semibold">
+                    <Link
+                      href={`/story/${story.id}/chapter/${c.id}`}
+                      className="flex min-w-0 flex-1 items-baseline gap-4 py-0.5"
+                    >
+                      <span className="w-8 shrink-0 text-right text-[13px] text-[var(--foreground-muted)] tabular-nums">
+                        {c.index ?? index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 text-[15px] text-[var(--foreground)] transition-colors group-hover:text-[var(--accent)] break-words line-clamp-2">
+                        {c.title}
+                        {isReading && (
+                          <span className="ml-2 inline-block align-middle text-[12px] font-medium text-[var(--accent)]">
                             Đang đọc
                           </span>
                         )}
-                      </div>
-                    </div>
-                    <svg className="w-5 h-5 text-zinc-400 group-hover:text-purple-600 dark:group-hover:text-purple-400 transform group-hover:translate-x-0.5 transition-all flex-shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </Link>
+                      </span>
+                    </Link>
 
-                  <div className="ml-2 sm:ml-4 flex items-center gap-1.5 flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openEditChapterModal(c)}
-                      aria-label={`Sửa chương ${c.title}`}
-                      className="flex items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-900/30 w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
-                    >
-                      <svg className="w-3.5 h-3.5 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
-                      <span className="hidden sm:inline">Sửa</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteChapter(c.id)}
-                      aria-label={`Xóa chương ${c.title}`}
-                      className="flex items-center justify-center rounded-xl bg-red-50 dark:bg-red-900/30 w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors"
-                    >
-                      <svg className="w-3.5 h-3.5 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                      <span className="hidden sm:inline">Xóa</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditChapterModal(c)}
+                        aria-label={`Sửa chương ${c.title}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[var(--foreground-secondary)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]"
+                      >
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        <span className="hidden sm:inline">Sửa</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteChapter(c.id)}
+                        aria-label={`Xóa chương ${c.title}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[var(--foreground-muted)] transition-colors hover:bg-[var(--negative-soft)] hover:text-[var(--negative)]"
+                      >
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        <span className="hidden sm:inline">Xóa</span>
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </div>
+        </section>
       </main>
 
       {/* Story Edit Modal */}
@@ -544,77 +540,78 @@ export default function StoryPage() {
           role="dialog"
           aria-modal="true"
           aria-label="Sửa thông tin truyện"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fadeIn p-4 overflow-y-auto"
+          className="animate-fadeIn fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-[2px]"
           onClick={closeStoryModal}
         >
           <div
-            className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-zinc-900 p-6 sm:p-8 shadow-2xl animate-scaleIn border border-zinc-200/80 dark:border-zinc-800/80"
+            className="animate-riseIn relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-6 shadow-[var(--shadow-md)] sm:p-8"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              onClick={closeStoryModal}
-              className="absolute right-4 top-4 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors w-9 h-9 flex items-center justify-center rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              aria-label="Đóng"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-
-            <div className="mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center mb-3 shadow-md shadow-blue-500/20 text-white">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-[24px] font-medium leading-tight text-[var(--foreground)]">
+                  Sửa thông tin truyện
+                </h2>
+                <p className="mt-1 text-[13px] text-[var(--foreground-secondary)]">
+                  Cập nhật tiêu đề, tác giả và nguồn truyện
+                </p>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-white">Sửa thông tin truyện</h2>
-              <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1">Cập nhật thông tin truyện của bạn</p>
+              <button
+                type="button"
+                onClick={closeStoryModal}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--foreground-muted)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]"
+                aria-label="Đóng"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
 
-            <div className="space-y-4 sm:space-y-5">
+            <div className="space-y-4">
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Tiêu đề <span className="text-red-500">*</span>
+                <label className="mb-1.5 block text-[13px] font-medium text-[var(--foreground)]">
+                  Tiêu đề <span className="text-[var(--negative)]">*</span>
                 </label>
                 <input
                   type="text"
                   value={titleInput}
                   onChange={(e) => setTitleInput(e.target.value)}
                   placeholder="Nhập tiêu đề truyện"
-                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-2.5 sm:py-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--background)] px-3 text-[14px] text-[var(--foreground)] placeholder-[var(--foreground-muted)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Tác giả</label>
+                <label className="mb-1.5 block text-[13px] font-medium text-[var(--foreground)]">Tác giả</label>
                 <input
                   type="text"
                   value={authorInput}
                   onChange={(e) => setAuthorInput(e.target.value)}
                   placeholder="Nhập tên tác giả"
-                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-2.5 sm:py-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--background)] px-3 text-[14px] text-[var(--foreground)] placeholder-[var(--foreground-muted)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Link tác giả</label>
+                <label className="mb-1.5 block text-[13px] font-medium text-[var(--foreground)]">Link tác giả</label>
                 <input
                   type="url"
                   value={authorLinkInput}
                   onChange={(e) => setAuthorLinkInput(e.target.value)}
                   placeholder="https://..."
-                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-2.5 sm:py-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--background)] px-3 text-[14px] text-[var(--foreground)] placeholder-[var(--foreground-muted)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Nguồn</label>
+                <label className="mb-1.5 block text-[13px] font-medium text-[var(--foreground)]">Nguồn</label>
                 <input
                   type="text"
                   value={sourceInput}
                   onChange={(e) => setSourceInput(e.target.value)}
                   placeholder="Nhập nguồn truyện"
-                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-2.5 sm:py-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--background)] px-3 text-[14px] text-[var(--foreground)] placeholder-[var(--foreground-muted)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -622,17 +619,17 @@ export default function StoryPage() {
             {actionError && (
               <div
                 role="alert"
-                className="mt-4 rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/80 px-4 py-2.5 text-xs sm:text-sm text-red-700 dark:text-red-300"
+                className="mt-4 rounded-lg border border-[var(--negative)]/25 bg-[var(--negative-soft)] px-3 py-2 text-[13px] text-[var(--negative)]"
               >
                 {actionError}
               </div>
             )}
 
-            <div className="mt-6 sm:mt-8 flex gap-3">
+            <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={closeStoryModal}
-                className="flex-1 min-h-[44px] rounded-xl border border-zinc-300 dark:border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all active:scale-98"
+                className="h-10 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[14px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-raised)]"
               >
                 Hủy
               </button>
@@ -640,7 +637,7 @@ export default function StoryPage() {
                 type="button"
                 onClick={saveStory}
                 disabled={!titleInput.trim()}
-                className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-500/20 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-105 active:scale-95 disabled:hover:scale-100"
+                className="h-10 rounded-lg bg-[var(--accent)] px-4 text-[14px] font-medium text-[var(--accent-foreground)] transition-[background-color,opacity,transform] duration-150 ease-[var(--ease-out)] hover:bg-[var(--accent-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Lưu thay đổi
               </button>
@@ -655,74 +652,73 @@ export default function StoryPage() {
           role="dialog"
           aria-modal="true"
           aria-label={chapterMode === "create" ? "Thêm chương mới" : "Sửa chương"}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fadeIn p-4 overflow-y-auto"
+          className="animate-fadeIn fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-[2px]"
           onClick={() => closeChapterModal()}
         >
           <div
-            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-zinc-900 p-6 sm:p-8 shadow-2xl animate-scaleIn border border-zinc-200/80 dark:border-zinc-800/80"
+            className="animate-riseIn relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-6 shadow-[var(--shadow-md)] sm:p-8"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              onClick={() => closeChapterModal()}
-              className="absolute right-4 top-4 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors w-9 h-9 flex items-center justify-center rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 z-10"
-              aria-label="Đóng"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-
-            <div className="mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center mb-3 shadow-md shadow-green-500/20 text-white">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                </svg>
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-[24px] font-medium leading-tight text-[var(--foreground)]">
+                  {chapterMode === "create" ? "Thêm chương mới" : "Sửa chương"}
+                </h2>
+                <p className="mt-1 text-[13px] text-[var(--foreground-secondary)]">
+                  {chapterMode === "create" ? "Nhập tiêu đề và nội dung chương" : "Cập nhật nội dung chương"}
+                </p>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-white">
-                {chapterMode === "create" ? "Thêm chương mới" : "Sửa chương"}
-              </h2>
-              <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1">
-                {chapterMode === "create" ? "Tạo chương mới cho truyện" : "Cập nhật thông tin chương"}
-              </p>
+              <button
+                type="button"
+                onClick={() => closeChapterModal()}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--foreground-muted)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]"
+                aria-label="Đóng"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
 
-            <div className="space-y-4 sm:space-y-5">
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Tiêu đề <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={chapterTitle}
-                  onChange={(e) => setChapterTitle(e.target.value)}
-                  placeholder="Ví dụ: Chương 1: Khởi đầu mới"
-                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-2.5 sm:py-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
-                />
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_120px]">
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[var(--foreground)]">
+                    Tiêu đề <span className="text-[var(--negative)]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={chapterTitle}
+                    onChange={(e) => setChapterTitle(e.target.value)}
+                    placeholder="Ví dụ: Khởi đầu mới"
+                    className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--background)] px-3 text-[14px] text-[var(--foreground)] placeholder-[var(--foreground-muted)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[var(--foreground)]">
+                    Số thứ tự
+                  </label>
+                  <input
+                    type="number"
+                    value={chapterIndex}
+                    onChange={(e) => setChapterIndex(e.target.value)}
+                    placeholder="Tự động"
+                    className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--background)] px-3 text-[14px] tabular-nums text-[var(--foreground)] placeholder-[var(--foreground-muted)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Số thứ tự (để trống để tự động gán)
-                </label>
-                <input
-                  type="number"
-                  value={chapterIndex}
-                  onChange={(e) => setChapterIndex(e.target.value)}
-                  placeholder="Tự động"
-                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-2.5 sm:py-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Nội dung <span className="text-red-500">*</span>
+                <label className="mb-1.5 block text-[13px] font-medium text-[var(--foreground)]">
+                  Nội dung <span className="text-[var(--negative)]">*</span>
                 </label>
                 <textarea
                   value={chapterContent}
                   onChange={(e) => setChapterContent(e.target.value)}
-                  placeholder="Nhập nội dung chương truyện..."
+                  placeholder="Nhập nội dung chương truyện"
                   rows={12}
-                  className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all resize-vertical leading-relaxed"
+                  className="w-full resize-y rounded-lg border border-[var(--border-strong)] bg-[var(--background)] px-3 py-3 font-serif text-[15px] leading-relaxed text-[var(--foreground)] placeholder-[var(--foreground-muted)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -730,17 +726,17 @@ export default function StoryPage() {
             {actionError && (
               <div
                 role="alert"
-                className="mt-4 rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/80 px-4 py-2.5 text-xs sm:text-sm text-red-700 dark:text-red-300"
+                className="mt-4 rounded-lg border border-[var(--negative)]/25 bg-[var(--negative-soft)] px-3 py-2 text-[13px] text-[var(--negative)]"
               >
                 {actionError}
               </div>
             )}
 
-            <div className="mt-6 sm:mt-8 flex gap-3">
+            <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => closeChapterModal()}
-                className="flex-1 min-h-[44px] rounded-xl border border-zinc-300 dark:border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all active:scale-98"
+                className="h-10 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[14px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-raised)]"
               >
                 Hủy
               </button>
@@ -748,18 +744,17 @@ export default function StoryPage() {
                 type="button"
                 onClick={chapterMode === "create" ? createChapter : updateChapter}
                 disabled={!chapterTitle.trim() || !chapterContent.trim() || isSubmitting}
-                className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-green-500/20 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-105 active:scale-95 disabled:hover:scale-100"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-[14px] font-medium text-[var(--accent-foreground)] transition-[background-color,opacity,transform] duration-150 ease-[var(--ease-out)] hover:bg-[var(--accent-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Đang xử lý...
-                  </span>
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent-foreground)]/30 border-t-[var(--accent-foreground)]" />
+                    Đang lưu
+                  </>
+                ) : chapterMode === "create" ? (
+                  "Thêm chương"
                 ) : (
-                   chapterMode === "create" ? "Thêm chương" : "Lưu thay đổi"
+                  "Lưu thay đổi"
                 )}
               </button>
             </div>
@@ -767,7 +762,6 @@ export default function StoryPage() {
         </div>
       )}
 
-      {/* Quick Scroll Navigation */}
       <QuickScrollButtons />
     </div>
   );
