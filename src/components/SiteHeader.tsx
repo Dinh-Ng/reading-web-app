@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import HeaderRight from "@/components/AuthButton";
 
 interface SiteHeaderProps {
   onOpenAddStory?: () => void;
@@ -45,8 +44,18 @@ export default function SiteHeader({ onOpenAddStory }: SiteHeaderProps) {
           </span>
         </Link>
 
-        {/* Right side: Add button + Auth */}
-        <HeaderRight onOpenAddStory={handleOpenAddStory} />
+        {/* Right side: Add story button */}
+        <button
+          type="button"
+          onClick={handleOpenAddStory}
+          aria-label="Thêm truyện mới"
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white text-xs sm:text-sm font-semibold shadow-md shadow-purple-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95"
+        >
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+          </svg>
+          <span className="hidden sm:inline">Thêm truyện</span>
+        </button>
       </div>
     </header>
   );

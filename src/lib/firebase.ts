@@ -1,6 +1,5 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { getFirestore, type Firestore } from "firebase/firestore";
-import { getAuth, GoogleAuthProvider, type Auth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -28,18 +27,15 @@ const isConfigValid = () => {
 // Initialize Firebase
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
-let auth: Auth | null = null;
 
 if (isConfigValid()) {
   try {
     app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     db = getFirestore(app);
-    auth = getAuth(app);
   } catch (error) {
     console.error('Firebase initialization error:', error);
   }
 }
 
 // Export with proper types
-export { db, auth };
-export const googleProvider = new GoogleAuthProvider();
+export { db };

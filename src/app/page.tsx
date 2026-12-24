@@ -1,9 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useMemo } from "react";
-import { auth, db } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { addDoc, collection, getDocs, serverTimestamp, getCountFromServer } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
 
 import type { Story } from "@/types/story";
 import { getAllReadingProgress } from "@/lib/reading-progress";
@@ -18,8 +17,8 @@ import {
 export default function Home() {
   const [stories, setStories] = useState<Story[]>(() => getCachedStories()?.stories ?? []);
   const [loading, setLoading] = useState(() => !getCachedStories());
-  const [userId, setUserId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [chapterCounts, setChapterCounts] = useState<Map<string, number>>(
     () => getCachedStories()?.chapterCounts ?? new Map()
   );
@@ -96,34 +95,46 @@ export default function Home() {
 
   useEffect(() => {
     setReadingProgress(getAllReadingProgress());
-    if (!auth) return;
-    const unsub = onAuthStateChanged(auth, (u) => setUserId(u?.uid ?? null));
-    return () => unsub();
   }, []);
 
   const createStory = async () => {
-    if (!userId || !db) return;
+    if (!db) return;
     const title = newTitle.trim();
     if (!title) return;
 
-    const storyData: Partial<Story> = { title, createdBy: userId, createdAt: serverTimestamp() };
+    setSubmitError(null);
+    const storyData: Omit<Story, "id" | "createdBy"> = { title, createdAt: serverTimestamp() };
     if (newAuthor.trim()) storyData.author = newAuthor.trim();
     if (newAuthorLink.trim()) storyData.authorLink = newAuthorLink.trim();
     if (newSource.trim()) storyData.source = newSource.trim();
 
-    await addDoc(collection(db, "stories"), storyData);
+    try {
+      await addDoc(collection(db, "stories"), storyData);
 
-    setNewTitle(""); setNewAuthor(""); setNewAuthorLink(""); setNewSource("");
-    setIsModalOpen(false);
+      setNewTitle(""); setNewAuthor(""); setNewAuthorLink(""); setNewSource("");
+      setIsModalOpen(false);
 
-    const snap = await getDocs(collection(db, "stories"));
-    const items: Story[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Story, "id">) }));
-    setStories(items);
-    setCachedStories(items, chapterCounts);
+      const snap = await getDocs(collection(db, "stories"));
+      const items: Story[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Story, "id">) }));
+      setStories(items);
+      setCachedStories(items, chapterCounts);
+    } catch (error: unknown) {
+      const code =
+        typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
+          ? error.code
+          : "";
+      console.error("[Firestore] createStory failed:", code || "unknown", error);
+      if (code === "permission-denied") {
+        setSubmitError("Không có quyền thêm truyện mới (permission-denied). Vui lòng kiểm tra Firestore Security Rules.");
+      } else {
+        setSubmitError(code ? `Không thể thêm truyện (${code}).` : "Không thể thêm truyện. Vui lòng thử lại.");
+      }
+    }
   };
 
   const closeModal = () => {
     setIsModalOpen(false);
+    setSubmitError(null);
     setNewTitle(""); setNewAuthor(""); setNewAuthorLink(""); setNewSource("");
   };
 
@@ -233,7 +244,7 @@ export default function Home() {
             </div>
             <h3 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 mb-2">Chưa có truyện nào</h3>
             <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto">
-              {userId ? 'Nhấn "+ Thêm truyện" trên thanh điều hướng để bắt đầu.' : "Đăng nhập để đăng và quản lý truyện của bạn."}
+              Nhấn &ldquo;+ Thêm truyện&rdquo; trên thanh điều hướng để bắt đầu.
             </p>
           </div>
         ) : (
@@ -442,6 +453,15 @@ export default function Home() {
                 </div>
               ))}
             </div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/80 px-4 py-2.5 text-xs sm:text-sm text-red-700 dark:text-red-300"
+              >
+                {submitError}
+              </div>
+            )}
 
             <div className="mt-6 sm:mt-8 flex gap-3">
               <button

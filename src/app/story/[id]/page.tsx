@@ -2,9 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { collection, deleteDoc, doc, getDoc, getDocs, updateDoc, addDoc, serverTimestamp } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
 import type { Story, Chapter } from "@/types/story";
 import { getReadingProgress } from "@/lib/reading-progress";
 import type { ReadingProgress } from "@/types/reading-progress";
@@ -20,7 +19,7 @@ export default function StoryPage() {
   const [story, setStory] = useState<Story | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [loading, setLoading] = useState(true);
-  const [userId, setUserId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Story editing modal states
   const [isStoryModalOpen, setIsStoryModalOpen] = useState(false);
@@ -86,16 +85,25 @@ export default function StoryPage() {
     setReadingProgress(progress);
   }, [id]);
 
-  useEffect(() => {
-    if (!auth) return;
-    const unsub = onAuthStateChanged(auth, (u) => setUserId(u?.uid ?? null));
-    return () => unsub();
-  }, []);
+  const getFirestoreErrorCode = (error: unknown): string => {
+    if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") {
+      return error.code;
+    }
+    return "";
+  };
 
-  const canManage = !!userId && !!story && story.createdBy === userId;
+  const formatFirestoreError = (action: string, error: unknown): string => {
+    const code = getFirestoreErrorCode(error);
+    console.error(`[Firestore] ${action} failed:`, code || "unknown", error);
+    if (code === "permission-denied") {
+      return "Không có quyền thực hiện thao tác này (permission-denied). Vui lòng kiểm tra Firestore Security Rules.";
+    }
+    return code ? `Thao tác thất bại (${code}).` : "Thao tác thất bại. Vui lòng thử lại.";
+  };
 
   const openStoryEditModal = () => {
     if (!story) return;
+    setActionError(null);
     setTitleInput(story.title);
     setAuthorInput(story.author || "");
     setAuthorLinkInput(story.authorLink || "");
@@ -105,6 +113,7 @@ export default function StoryPage() {
 
   const closeStoryModal = () => {
     setIsStoryModalOpen(false);
+    setActionError(null);
     setTitleInput("");
     setAuthorInput("");
     setAuthorLinkInput("");
@@ -112,10 +121,11 @@ export default function StoryPage() {
   };
 
   const saveStory = async () => {
-    if (!canManage || !story || !db) return;
+    if (!story || !db) return;
     const newTitle = titleInput.trim();
     if (!newTitle) return;
 
+    setActionError(null);
     const updates = {
       title: newTitle,
       author: authorInput.trim(),
@@ -124,26 +134,38 @@ export default function StoryPage() {
       updatedAt: serverTimestamp(),
     };
 
-    await updateDoc(doc(db, "stories", story.id), updates);
-    const { updatedAt: _ts, ...localUpdates } = updates;
-    setStory({ ...story, ...localUpdates, updatedAt: Date.now() });
-    updateCachedStory(story.id, { ...localUpdates, updatedAt: Date.now() });
-    closeStoryModal();
+    try {
+      await updateDoc(doc(db, "stories", story.id), updates);
+      const { updatedAt: _ts, ...localUpdates } = updates;
+      setStory({ ...story, ...localUpdates, updatedAt: Date.now() });
+      updateCachedStory(story.id, { ...localUpdates, updatedAt: Date.now() });
+      closeStoryModal();
+    } catch (error) {
+      setActionError(formatFirestoreError("saveStory", error));
+    }
   };
 
   const deleteStory = async () => {
-    if (!canManage || !story || !db) return;
+    if (!story || !db) return;
     if (!confirm("Bạn có chắc chắn muốn xóa truyện này?")) return;
 
-    const storyRef = doc(db, "stories", story.id);
-    const chSnap = await getDocs(collection(db, "stories", story.id, "chapters"));
-    await Promise.all(chSnap.docs.map((d) => deleteDoc(doc(storyRef, "chapters", d.id))));
-    await deleteDoc(storyRef);
-    removeCachedStory(story.id);
-    window.location.href = "/";
+    setActionError(null);
+    try {
+      const storyRef = doc(db, "stories", story.id);
+      const chSnap = await getDocs(collection(db, "stories", story.id, "chapters"));
+      await Promise.all(chSnap.docs.map((d) => deleteDoc(doc(storyRef, "chapters", d.id))));
+      await deleteDoc(storyRef);
+      removeCachedStory(story.id);
+      window.location.href = "/";
+    } catch (error) {
+      const message = formatFirestoreError("deleteStory", error);
+      setActionError(message);
+      alert(message);
+    }
   };
 
   const openCreateChapterModal = () => {
+    setActionError(null);
     setChapterMode("create");
     setChapterTitle("");
     setChapterContent("");
@@ -154,6 +176,7 @@ export default function StoryPage() {
   };
 
   const openEditChapterModal = (chapter: Chapter) => {
+    setActionError(null);
     setChapterMode("edit");
     setChapterTitle(chapter.title);
     setChapterContent(chapter.content);
@@ -172,6 +195,7 @@ export default function StoryPage() {
       if (!confirm("Bạn có chắc muốn thoát? Mọi thay đổi chưa lưu sẽ bị mất.")) return;
     }
     setIsChapterModalOpen(false);
+    setActionError(null);
     setChapterTitle("");
     setChapterContent("");
     setChapterIndex("");
@@ -181,11 +205,12 @@ export default function StoryPage() {
   };
 
   const createChapter = async () => {
-    if (!canManage || !story || !db || isSubmitting) return;
+    if (!story || !db || isSubmitting) return;
     const title = chapterTitle.trim();
     const content = chapterContent.trim();
     if (!title || !content) return;
 
+    setActionError(null);
     setIsSubmitting(true);
     try {
       let index: number;
@@ -218,18 +243,19 @@ export default function StoryPage() {
       updateCachedChapterCount(story.id, list.length);
       closeChapterModal(true);
     } catch (e) {
-      console.error(e);
+      setActionError(formatFirestoreError("createChapter", e));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const updateChapter = async () => {
-    if (!canManage || !story || !editingChapterId || !db || isSubmitting) return;
+    if (!story || !editingChapterId || !db || isSubmitting) return;
     const title = chapterTitle.trim();
     const content = chapterContent.trim();
     if (!title || !content) return;
 
+    setActionError(null);
     setIsSubmitting(true);
     try {
       const updates: Partial<Chapter> = { title, content };
@@ -255,22 +281,29 @@ export default function StoryPage() {
       setChapters(list);
       closeChapterModal(true);
     } catch (e) {
-      console.error(e);
+      setActionError(formatFirestoreError("updateChapter", e));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const deleteChapter = async (chapterId: string) => {
-    if (!canManage || !story || !db) return;
+    if (!story || !db) return;
     if (!confirm("Bạn có chắc chắn muốn xóa chương này?")) return;
 
-    const chapterRef = doc(db, "stories", story.id, "chapters", chapterId);
-    await deleteDoc(chapterRef);
-    await updateDoc(doc(db, "stories", story.id), { updatedAt: serverTimestamp() });
-    const updatedChapters = chapters.filter((c) => c.id !== chapterId);
-    setChapters(updatedChapters);
-    updateCachedChapterCount(story.id, updatedChapters.length);
+    setActionError(null);
+    try {
+      const chapterRef = doc(db, "stories", story.id, "chapters", chapterId);
+      await deleteDoc(chapterRef);
+      await updateDoc(doc(db, "stories", story.id), { updatedAt: serverTimestamp() });
+      const updatedChapters = chapters.filter((c) => c.id !== chapterId);
+      setChapters(updatedChapters);
+      updateCachedChapterCount(story.id, updatedChapters.length);
+    } catch (error) {
+      const message = formatFirestoreError("deleteChapter", error);
+      setActionError(message);
+      alert(message);
+    }
   };
 
   if (loading) {
@@ -351,30 +384,28 @@ export default function StoryPage() {
               </div>
             </div>
 
-            {canManage && (
-              <div className="flex flex-wrap gap-2.5 sm:gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-zinc-100 dark:border-zinc-800">
-                <button
-                  type="button"
-                  onClick={openStoryEditModal}
-                  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-blue-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 min-h-[44px]"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                  Sửa truyện
-                </button>
-                <button
-                  type="button"
-                  onClick={deleteStory}
-                  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-pink-600 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-red-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 min-h-[44px]"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  Xóa truyện
-                </button>
-              </div>
-            )}
+            <div className="flex flex-wrap gap-2.5 sm:gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-zinc-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={openStoryEditModal}
+                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-blue-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 min-h-[44px]"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                Sửa truyện
+              </button>
+              <button
+                type="button"
+                onClick={deleteStory}
+                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-pink-600 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-red-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 min-h-[44px]"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                Xóa truyện
+              </button>
+            </div>
           </div>
         </div>
 
@@ -421,18 +452,16 @@ export default function StoryPage() {
               <span>Danh sách chương</span>
               <span className="text-sm font-normal text-zinc-500 dark:text-zinc-400">({chapters.length})</span>
             </h2>
-            {canManage && (
-              <button
-                type="button"
-                onClick={openCreateChapterModal}
-                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-green-600 to-emerald-600 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-green-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 min-h-[44px]"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-                </svg>
-                Thêm chương
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={openCreateChapterModal}
+              className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-green-600 to-emerald-600 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-green-500/20 hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 min-h-[44px]"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+              </svg>
+              Thêm chương
+            </button>
           </div>
 
           {chapters.length === 0 ? (
@@ -444,7 +473,7 @@ export default function StoryPage() {
               </div>
               <h3 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-1">Chưa có chương nào</h3>
               <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-                {canManage ? "Nhấn nút \"Thêm chương\" để tải lên nội dung đầu tiên." : "Truyện đang được cập nhật."}
+                Nhấn nút &ldquo;Thêm chương&rdquo; để tải lên nội dung đầu tiên.
               </p>
             </div>
           ) : (
@@ -478,32 +507,30 @@ export default function StoryPage() {
                     </svg>
                   </Link>
 
-                  {canManage && (
-                    <div className="ml-2 sm:ml-4 flex items-center gap-1.5 flex-shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openEditChapterModal(c)}
-                        aria-label={`Sửa chương ${c.title}`}
-                        className="flex items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-900/30 w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
-                      >
-                        <svg className="w-3.5 h-3.5 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                        <span className="hidden sm:inline">Sửa</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteChapter(c.id)}
-                        aria-label={`Xóa chương ${c.title}`}
-                        className="flex items-center justify-center rounded-xl bg-red-50 dark:bg-red-900/30 w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors"
-                      >
-                        <svg className="w-3.5 h-3.5 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                        <span className="hidden sm:inline">Xóa</span>
-                      </button>
-                    </div>
-                  )}
+                  <div className="ml-2 sm:ml-4 flex items-center gap-1.5 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditChapterModal(c)}
+                      aria-label={`Sửa chương ${c.title}`}
+                      className="flex items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-900/30 w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+                    >
+                      <svg className="w-3.5 h-3.5 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                      <span className="hidden sm:inline">Sửa</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteChapter(c.id)}
+                      aria-label={`Xóa chương ${c.title}`}
+                      className="flex items-center justify-center rounded-xl bg-red-50 dark:bg-red-900/30 w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors"
+                    >
+                      <svg className="w-3.5 h-3.5 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      <span className="hidden sm:inline">Xóa</span>
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -591,6 +618,15 @@ export default function StoryPage() {
                 />
               </div>
             </div>
+
+            {actionError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/80 px-4 py-2.5 text-xs sm:text-sm text-red-700 dark:text-red-300"
+              >
+                {actionError}
+              </div>
+            )}
 
             <div className="mt-6 sm:mt-8 flex gap-3">
               <button
@@ -690,6 +726,15 @@ export default function StoryPage() {
                 />
               </div>
             </div>
+
+            {actionError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/80 px-4 py-2.5 text-xs sm:text-sm text-red-700 dark:text-red-300"
+              >
+                {actionError}
+              </div>
+            )}
 
             <div className="mt-6 sm:mt-8 flex gap-3">
               <button
