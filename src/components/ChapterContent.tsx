@@ -1,7 +1,45 @@
 "use client";
-import React, { ReactNode, useState, useEffect } from "react";
+import React, { ReactNode, useState, useSyncExternalStore } from "react";
 import ReadingSettings from "./ReadingSettings";
 import FloatingSettingsButton from "./FloatingSettingsButton";
+
+const FONT_SIZE_STORAGE_KEY = "reading-font-size";
+const DEFAULT_FONT_SIZE = 18;
+const MIN_FONT_SIZE = 14;
+const MAX_FONT_SIZE = 26;
+const FONT_SIZE_CHANGE_EVENT = "reading-font-size-change";
+
+function getFontSizeSnapshot(): number {
+  try {
+    const savedFontSize = localStorage.getItem(FONT_SIZE_STORAGE_KEY);
+    if (!savedFontSize) return DEFAULT_FONT_SIZE;
+    const parsed = Number(savedFontSize);
+    if (!isNaN(parsed) && parsed >= MIN_FONT_SIZE && parsed <= MAX_FONT_SIZE) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return DEFAULT_FONT_SIZE;
+}
+
+function getFontSizeServerSnapshot(): number {
+  return DEFAULT_FONT_SIZE;
+}
+
+function subscribeFontSize(onStoreChange: () => void): () => void {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === FONT_SIZE_STORAGE_KEY) {
+      onStoreChange();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(FONT_SIZE_CHANGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(FONT_SIZE_CHANGE_EVENT, onStoreChange);
+  };
+}
 
 interface ChapterContentProps {
   content: string;
@@ -9,21 +47,19 @@ interface ChapterContentProps {
 
 export default function ChapterContent({ content }: ChapterContentProps) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [fontSize, setFontSize] = useState(18);
-
-  useEffect(() => {
-    const savedFontSize = localStorage.getItem("reading-font-size");
-    if (savedFontSize) {
-      const parsed = Number(savedFontSize);
-      if (!isNaN(parsed) && parsed >= 14 && parsed <= 26) {
-        setFontSize(parsed);
-      }
-    }
-  }, []);
+  const fontSize = useSyncExternalStore(
+    subscribeFontSize,
+    getFontSizeSnapshot,
+    getFontSizeServerSnapshot
+  );
 
   const handleFontSizeChange = (size: number) => {
-    setFontSize(size);
-    localStorage.setItem("reading-font-size", size.toString());
+    try {
+      localStorage.setItem(FONT_SIZE_STORAGE_KEY, size.toString());
+    } catch {
+      // Ignore storage access errors
+    }
+    window.dispatchEvent(new Event(FONT_SIZE_CHANGE_EVENT));
   };
 
   const processInlineFormatting = (line: string) => {
