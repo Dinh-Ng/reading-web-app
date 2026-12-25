@@ -23,6 +23,7 @@ export default function Home() {
     () => getCachedStories()?.chapterCounts ?? new Map()
   );
   const [readingProgress, setReadingProgress] = useState<Record<string, ReadingProgress>>({});
+  const [nowTimestamp, setNowTimestamp] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "lastRead">("default");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -33,11 +34,7 @@ export default function Home() {
   const [newSource, setNewSource] = useState("");
 
   useEffect(() => {
-    const cached = getCachedStories();
-    if (cached) {
-      setStories(cached.stories);
-      setChapterCounts(cached.chapterCounts);
-      setLoading(false);
+    if (getCachedStories()) {
       return;
     }
 
@@ -97,7 +94,11 @@ export default function Home() {
   }, [loading, stories.length]);
 
   useEffect(() => {
-    setReadingProgress(getAllReadingProgress());
+    const rafId = requestAnimationFrame(() => {
+      setReadingProgress(getAllReadingProgress());
+      setNowTimestamp(Date.now());
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const createStory = async () => {
@@ -148,7 +149,8 @@ export default function Home() {
   };
 
   const formatTimeAgo = (timestamp: number) => {
-    const diff = Math.floor((Date.now() - timestamp) / 1000);
+    if (nowTimestamp === null) return "";
+    const diff = Math.floor((nowTimestamp - timestamp) / 1000);
     if (diff < 60) return "vừa xong";
     const mins = Math.floor(diff / 60);
     if (mins < 60) return `${mins} phút trước`;
@@ -179,13 +181,19 @@ export default function Home() {
     const handleOpen = () => setIsModalOpen(true);
     window.addEventListener("open-add-story", handleOpen);
 
+    let rafId: number | null = null;
     const params = new URLSearchParams(window.location.search);
     if (params.get("openAddStory") === "true") {
-      setIsModalOpen(true);
       window.history.replaceState({}, "", window.location.pathname);
+      rafId = requestAnimationFrame(() => {
+        setIsModalOpen(true);
+      });
     }
 
-    return () => window.removeEventListener("open-add-story", handleOpen);
+    return () => {
+      window.removeEventListener("open-add-story", handleOpen);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   return (
@@ -247,7 +255,10 @@ export default function Home() {
                   <button
                     key={tab}
                     type="button"
-                    onClick={() => setSortBy(tab)}
+                    onClick={() => {
+                      setSortBy(tab);
+                      setNowTimestamp(Date.now());
+                    }}
                     className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
                       sortBy === tab
                         ? "bg-[var(--surface)] text-[var(--foreground)] shadow-[var(--shadow-sm)]"

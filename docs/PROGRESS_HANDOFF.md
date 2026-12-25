@@ -1,19 +1,18 @@
 # PROGRESS HANDOFF — `reading-app`
 
 ## 1. Snapshot Hệ thống & Git
-- **Cập nhật lần cuối:** 2026-12-25 15:01 (+07:00)
+- **Cập nhật lần cuối:** 2026-12-25 15:10 (+07:00)
 - **Git Branch & Commit mới nhất:** `master` (đồng bộ với `origin/master`) — `0f64df4` (`chore: upgrade project dependencies and update handoff docs`)
   - 5 commit gần nhất: `0f64df4` chore: upgrade project dependencies and update handoff docs · `5c07390` Fix streak · `76d72d7` feat: add dirty state confirmation dialog when closing chapter modal · `e5c6d4a` feat: add QuickScrollButtons component to story detail page · `44e54c9` Fix streak
-- **Uncommitted Changes (sau task xóa Supabase):**
-  - Modified: `package.json`, `yarn.lock`, `docs/PROGRESS_HANDOFF.md`
-  - Deleted: `src/app/supabase-test/page.tsx` (kèm thư mục rỗng `src/app/supabase-test/`), `src/lib/supabase.ts`
-  - Không phát sinh `node_modules/` hay `package-lock.json`; `.pnp.cjs`/`.pnp.loader.mjs` do Yarn quản lý/gitignore.
+- **Uncommitted Changes (sau task sửa lỗi ESLint trong phạm vi cho phép):**
+  - Modified: `eslint.config.mjs`, `src/app/page.tsx`, `src/app/story/[id]/page.tsx`, `docs/PROGRESS_HANDOFF.md`
+  - Không phát sinh `node_modules/` hay `package-lock.json`; `.pnp.cjs`/`.pnp.loader.mjs` do Yarn quản lý/gitignore và đã thêm vào `globalIgnores` của `eslint.config.mjs`.
 - **Phiên bản các package chính sau nâng cấp:**
   - Core: `next` `^16.5.3` (từ `16.0.10`), `react` `^19.3.1` (từ `"latest"` / `19.2.1`), `react-dom` `^19.3.1` (từ `"latest"` / `19.2.1`), `babel-plugin-react-compiler` `1.0.0`, `@types/react` `^19.3.4`, `@types/react-dom` `^19.3.0`.
   - Styling/Lint/Tooling: `tailwindcss` `~4.2.4` (từ `4.1.17`), `@tailwindcss/postcss` `~4.2.4` (từ `4.1.17`), `eslint-config-next` `^16.5.3` (từ `"latest"` / `16.0.7`), `eslint` `^9.39.5` (từ `9.39.1`), `@types/node` `^20.19.43` (từ `20.19.25`), `typescript` `^5` (`5.9.3`).
   - Backend SDK: `firebase` `^13.5.1` (từ `12.6.0`).
 - **Lưu ý môi trường:** Next.js `16.5.3` (App Router + React Compiler via `babel-plugin-react-compiler`), Tailwind CSS `4.2.4`, Yarn `3.8.7` (PnP).
-  - **Webpack vs Turbopack:** `yarn next build --webpack` **pass (mã thoát 0)** (`✓ Compiled successfully in 2.3s`, `✓ Finished TypeScript in 1230ms`, `✓ Generating static pages using 7 workers (4/4) in 164ms`). `yarn next build --turbopack` **vẫn lỗi** trên Yarn 3.8.7 PnP (`Error: Could not find the Next.js package (next/package.json)`), nên tiếp tục giữ cờ `--webpack` trong `package.json`.
+  - **Webpack vs Turbopack:** `yarn next build --webpack` **pass (mã thoát 0)** (`✓ Compiled successfully in 2.1s`, `✓ Finished TypeScript in 1114ms`, `✓ Generating static pages using 7 workers (4/4) in 281ms`). `yarn next build --turbopack` **vẫn lỗi** trên Yarn 3.8.7 PnP (`Error: Could not find the Next.js package (next/package.json)`), nên tiếp tục giữ cờ `--webpack` trong `package.json`.
 
 ## 2. Data Schema & Client Storage
 - **TypeScript Interfaces:**
@@ -77,18 +76,18 @@
   - `@types/node` giữ ở `^20.19.43` (không lên `26.6.12`): khớp với `next@16.5.3` `engines.node >=20.9.0`.
   - `baseline-browser-mapping`: dependency gián tiếp — `next@16.5.3` đã kéo `2.11.46` (mới nhất), còn `browserslist@4.28.0` vẫn kéo `2.8.31` nên `yarn lint` vẫn in cảnh báo dữ liệu cũ; không thêm trực tiếp vào `package.json`.
 - **Kết quả kiểm tra gần nhất & lỗi sẵn có ngoài scope:**
-  - `yarn next build --webpack`: **Pass (mã thoát 0)** — `✓ Compiled successfully in 2.3s`, `✓ Finished TypeScript in 1230ms`, `✓ Collecting page data using 7 workers in 381ms`, `✓ Generating static pages using 7 workers (4/4) in 164ms` (routes: `/`, `/_not-found`, `/story/[id]`, `/story/[id]/chapter/[chapterId]`).
+  - `yarn next build --webpack`: **Pass (mã thoát 0)** — `✓ Compiled successfully in 2.1s`, `✓ Finished TypeScript in 1114ms`, `✓ Collecting page data using 7 workers in 385ms`, `✓ Generating static pages using 7 workers (4/4) in 281ms` (routes: `/`, `/_not-found`, `/story/[id]`, `/story/[id]/chapter/[chapterId]`).
   - `yarn tsc --noEmit`: **Pass (mã thoát 0, 0 errors)**.
-  - `yarn lint`: **Exit 1 — 21 problems (6 errors, 15 warnings)** (giảm 1 error từ `22 problems: 7 errors, 15 warnings` sau khi xóa `src/app/supabase-test/page.tsx`; các lỗi còn lại là lỗi pre-existing `react-hooks/set-state-in-effect`, `react-hooks/purity` và warning `@next/next/no-location-assign-relative-destination` trong `src/app/page.tsx`, `src/app/story/[id]/page.tsx`, `src/components/ChapterContent.tsx`; 14 warnings là từ `.pnp.cjs`/`.pnp.loader.mjs`).
+  - `yarn lint`: **Exit 1 — 1 problem (1 error, 0 warnings)** (giảm từ `21 problems: 6 errors, 15 warnings` trước khi sửa). Toàn bộ lỗi trong `src/app/page.tsx` (4 errors) và `src/app/story/[id]/page.tsx` (1 error + 1 warning `@next/next/no-location-assign-relative-destination`), cùng 14 warnings từ `.pnp.cjs`/`.pnp.loader.mjs` đã được xử lý sạch (`0 errors, 0 warnings`). Lỗi duy nhất còn lại nằm **ngoài Allowed File Scope**: `src/components/ChapterContent.tsx:19:9` (`react-hooks/set-state-in-effect`).
   - `yarn next build --turbopack`: **Exit 1** — vẫn lỗi Yarn 3.8.7 PnP (`Error: Could not find the Next.js package (next/package.json)`).
-- **Reload cứng khi xóa truyện (`src/app/story/[id]/page.tsx`):** `deleteStory` dùng `window.location.href = "/"` thay vì `router.push("/")`, làm mất `memoryCache`.
 
 ## 5. Hàng đợi Công việc (Task Queue)
 - **Đang thực hiện (`[IN PROGRESS]`):**
   - *(Trống)*
 - **Cần làm tiếp (`[TODO]`):**
-  - *(Chờ Architect bổ sung specs)*
+  - Sửa 1 lỗi ESLint còn lại ngoài phạm vi trước đó: `src/components/ChapterContent.tsx:19:9` (`react-hooks/set-state-in-effect`) khi Architect mở scope cho `src/components/**`.
 - **Đã hoàn thành (`[DONE]`):**
+  - Sửa toàn bộ lỗi ESLint trong phạm vi cho phép (`src/app/page.tsx`: 4 errors; `src/app/story/[id]/page.tsx`: 1 error + đổi `window.location.href = "/"` sang `router.push("/")` để giữ `memoryCache` và hết warning `@next/next/no-location-assign-relative-destination`; `eslint.config.mjs`: thêm `.pnp.cjs`, `.pnp.loader.mjs` vào `globalIgnores` để hết 14 warnings nhiễu). `yarn lint` giảm từ `21 problems (6 errors, 15 warnings)` xuống `1 problem (1 error, 0 warnings)` (chỉ còn `src/components/ChapterContent.tsx:19:9` ngoài scope).
   - Xóa hoàn toàn mã nguồn và dependency thừa của Supabase (`src/lib/supabase.ts`, `src/app/supabase-test/page.tsx`, thư mục `src/app/supabase-test/`, `@supabase/supabase-js` via `yarn remove`); `yarn next build --webpack` và `yarn tsc --noEmit` đều pass mã thoát `0`; đồng bộ lại `docs/PROGRESS_HANDOFF.md` (kể cả xóa mô tả `canManage` cũ).
   - Nâng cấp dependency theo 3 nhóm bằng Yarn 3.8.7 (PnP): `next` `16.0.10 -> ^16.5.3`, `react`/`react-dom` `"latest" (19.2.1) -> ^19.3.1`, `@types/react` `19.2.7 -> ^19.3.4`, `@types/react-dom` `19.2.3 -> ^19.3.0`, `tailwindcss`/`@tailwindcss/postcss` `4.1.17 -> ~4.2.4` (tránh lỗi PnP `conditions` ở `4.3.5`), `eslint-config-next` `"latest" (16.0.7) -> ^16.5.3`, `eslint` `9.39.1 -> ^9.39.5` (giữ nhánh 9 do peer dep plugin), `@types/node` `20.19.25 -> ^20.19.43`, `firebase` `12.6.0 -> ^13.5.1`; giữ `typescript` `^5` (`5.9.3`) và bỏ qua `@supabase/supabase-js`.
   - Gỡ hoàn toàn đăng nhập Google (Firebase Auth), tách nút "+ Thêm truyện" vào `src/components/SiteHeader.tsx`, mở CRUD truyện/chương không phụ thuộc đăng nhập ở `src/app/page.tsx` và `src/app/story/[id]/page.tsx`, dọn `src/lib/firebase.ts`, xóa `src/components/AuthButton.tsx` (giữ nguyên `createdBy?: string` optional trong `src/types/story.ts`).

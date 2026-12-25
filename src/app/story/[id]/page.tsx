@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
 import { collection, deleteDoc, doc, getDoc, getDocs, updateDoc, addDoc, serverTimestamp } from "firebase/firestore";
 import type { Story, Chapter } from "@/types/story";
@@ -16,6 +16,7 @@ import QuickScrollButtons from "@/components/QuickScrollButtons";
 
 export default function StoryPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [story, setStory] = useState<Story | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,8 +82,10 @@ export default function StoryPage() {
 
   // Load reading progress
   useEffect(() => {
-    const progress = getReadingProgress(id);
-    setReadingProgress(progress);
+    const rafId = requestAnimationFrame(() => {
+      setReadingProgress(getReadingProgress(id));
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [id]);
 
   const getFirestoreErrorCode = (error: unknown): string => {
@@ -157,7 +160,7 @@ export default function StoryPage() {
       await Promise.all(chSnap.docs.map((d) => deleteDoc(doc(storyRef, "chapters", d.id))));
       await deleteDoc(storyRef);
       removeCachedStory(story.id);
-      window.location.href = "/";
+      router.push("/");
     } catch (error) {
       const message = formatFirestoreError("deleteStory", error);
       setActionError(message);
