@@ -1,18 +1,18 @@
 # PROGRESS HANDOFF — `reading-app`
 
 ## 1. Snapshot Hệ thống & Git
-- **Cập nhật lần cuối:** 2026-12-25 01:32 (+07:00)
+- **Cập nhật lần cuối:** 2026-12-25 14:27 (+07:00)
 - **Git Branch & Commit mới nhất:** `master` (đồng bộ với `origin/master`) — `5c07390` (`Fix streak`)
   - 5 commit gần nhất: `5c07390` Fix streak · `76d72d7` feat: add dirty state confirmation dialog when closing chapter modal · `e5c6d4a` feat: add QuickScrollButtons component to story detail page · `44e54c9` Fix streak · `bc13e64` Fix streak
-- **Uncommitted Changes:**
-  - Deleted: `src/components/AuthButton.tsx` (gỡ hoàn toàn tính năng đăng nhập Google / Firebase Auth).
-  - Modified:
-    - `src/components/SiteHeader.tsx` (gỡ `HeaderRight`, đặt trực tiếp nút "+ Thêm truyện" ở góc phải header).
-    - `src/lib/firebase.ts` (xóa import `firebase/auth`, `auth`, `googleProvider`; giữ nguyên singleton app và export `db`).
-    - `src/app/page.tsx` (bỏ `auth`/`userId`/`onAuthStateChanged`, mở modal thêm truyện không cần đăng nhập, bỏ field `createdBy` khỏi payload `addDoc`, thêm bắt lỗi + hiển thị `submitError` khi ghi Firestore thất bại).
-    - `src/app/story/[id]/page.tsx` (bỏ `auth`/`userId`/`onAuthStateChanged` và điều kiện `canManage`, luôn cho phép sửa/xóa truyện và thêm/sửa/xóa chương, thêm bắt lỗi + hiển thị `actionError` khi thao tác Firestore thất bại).
-    - `docs/PROGRESS_HANDOFF.md`
-- **Lưu ý môi trường:** Next.js `16.0.10` (App Router + React Compiler via `babel-plugin-react-compiler`), Tailwind CSS v4, Yarn 3.8.7 (PnP).
+- **Uncommitted Changes (sau task nâng cấp dependency):**
+  - Modified: `package.json`, `yarn.lock`, `docs/PROGRESS_HANDOFF.md` (không phát sinh `node_modules/` hay `package-lock.json`; `.pnp.cjs`/`.pnp.loader.mjs` do Yarn quản lý/gitignore).
+- **Phiên bản các package chính sau nâng cấp:**
+  - Core: `next` `^16.5.3` (từ `16.0.10`), `react` `^19.3.1` (từ `"latest"` / `19.2.1`), `react-dom` `^19.3.1` (từ `"latest"` / `19.2.1`), `babel-plugin-react-compiler` `1.0.0`, `@types/react` `^19.3.4`, `@types/react-dom` `^19.3.0`.
+  - Styling/Lint/Tooling: `tailwindcss` `~4.2.4` (từ `4.1.17`), `@tailwindcss/postcss` `~4.2.4` (từ `4.1.17`), `eslint-config-next` `^16.5.3` (từ `"latest"` / `16.0.7`), `eslint` `^9.39.5` (từ `9.39.1`), `@types/node` `^20.19.43` (từ `20.19.25`), `typescript` `^5` (`5.9.3`).
+  - Backend SDK: `firebase` `^13.5.1` (từ `12.6.0`).
+  - Chưa nâng/chưa xóa: `@supabase/supabase-js` `^2.90.1`.
+- **Lưu ý môi trường:** Next.js `16.5.3` (App Router + React Compiler via `babel-plugin-react-compiler`), Tailwind CSS `4.2.4`, Yarn `3.8.7` (PnP).
+  - **Webpack vs Turbopack:** `yarn next build --webpack` compile & typecheck pass (`✓ Compiled successfully in 3.8s`, `✓ Finished TypeScript in 1261ms`, `✓ Collecting page data using 7 workers in 377ms`), chỉ lỗi sẵn có ở bước prerender `/supabase-test` (`Error: supabaseUrl is required.`). `yarn next build --turbopack` **vẫn lỗi** trên Yarn 3.8.7 PnP (`Error: Could not find the Next.js package (next/package.json)`), nên tiếp tục giữ cờ `--webpack` trong `package.json`.
 
 ## 2. Data Schema & Client Storage
 - **TypeScript Interfaces:**
@@ -69,11 +69,18 @@
 - **N+1 Query đếm chương (`src/app/page.tsx`):** Khi `memoryCache` trống, fetch toàn bộ `stories` rồi gọi `Promise.all` với `getCountFromServer` cho từng truyện; chưa có phân trang.
 - **Cache thiếu count khi tạo truyện mới (`src/app/page.tsx`):** `createStory` gọi lại `getDocs` và `setCachedStories(items, chapterCounts)` với `chapterCounts` cũ (chưa gán `0` cho truyện vừa tạo), khiến card mới hiển thị `"Đang tải..."` cho đến khi tải lại trang.
 - **Điều hướng chương trước/sau dễ gãy (`src/app/story/[id]/chapter/[chapterId]/page.tsx`):** Query `where("index", "==", idx ± 1)` sẽ trả về `null` nếu các chương có `index` không liên tục (bị xóa hoặc nhập nhảy số).
-- **Kết quả kiểm tra gần nhất & lỗi `build` sẵn có ngoài scope:**
-  - Grep `firebase/auth|AuthButton|HeaderRight|signInWith|getRedirectResult|googleProvider` trong `src/`: **0 kết quả**.
+- **Các package giữ lại ở nhánh cũ do tương thích (sau task nâng cấp dependency):**
+  - `tailwindcss` / `@tailwindcss/postcss` giữ ở `~4.2.4` (không lên `4.3.5`): `@tailwindcss/node@4.3.5` truyền option `conditions` vào `require()`, gây lỗi trên Yarn 3.8.7 PnP (`Error: Some options passed to require() aren't supported by PnP yet (conditions)`).
+  - `typescript` giữ ở `^5` (`5.9.3`, không lên `7.1.2` / `6.0.3`): `eslint-config-next@16.5.3` khai báo `peerDependencies: { typescript: ">=4.8.4 <6.1.0" }`.
+  - `eslint` giữ ở `^9.39.5` (không lên `10.17.0`): `eslint-plugin-react@^7.37.0` và `eslint-plugin-import@^2.32.0` bên trong `eslint-config-next@16.5.3` chỉ khai báo hỗ trợ tới `eslint` `^9`.
+  - `@types/node` giữ ở `^20.19.43` (không lên `26.6.12`): khớp với `next@16.5.3` `engines.node >=20.9.0`.
+  - `baseline-browser-mapping`: dependency gián tiếp — `next@16.5.3` đã kéo `2.11.46` (mới nhất), còn `browserslist@4.28.0` vẫn kéo `2.8.31` nên `yarn lint` vẫn in cảnh báo dữ liệu cũ; không thêm trực tiếp vào `package.json`.
+  - `@supabase/supabase-js` (`^2.90.1`): chưa nâng cấp và chưa xóa vì đang thừa cùng `src/lib/supabase.ts` và `src/app/supabase-test/page.tsx`.
+- **Kết quả kiểm tra gần nhất & lỗi sẵn có ngoài scope:**
   - `yarn tsc --noEmit`: **Pass (mã thoát 0, 0 errors)**.
-  - `yarn eslint src/components/SiteHeader.tsx src/lib/firebase.ts src/app/page.tsx "src/app/story/[id]/page.tsx"`: **Pass (mã thoát 0, 0 errors, 1 warning pre-existing `@typescript-eslint/no-unused-vars` cho `_ts` ở `src/app/story/[id]/page.tsx:139`)**.
-  - `yarn next build --webpack`: Compile & TypeScript pass (`✓ Compiled successfully in 2.7s`, `✓ Finished TypeScript in 1374.8ms`), thoát mã `1` ở bước prerender `/supabase-test` do lỗi sẵn có `Error: supabaseUrl is required.` (ngoài scope).
+  - `yarn lint`: **Exit 1 — 22 problems (7 errors, 15 warnings)** (tăng từ baseline `16 problems: 2 errors, 14 warnings` do rule mới của `eslint-config-next@16.5.3` bắt thêm lỗi pre-existing `react-hooks/set-state-in-effect`, `react-hooks/purity` và warning `@next/next/no-location-assign-relative-destination` trong `src/app/page.tsx` và `src/app/story/[id]/page.tsx`; 14 warnings là từ `.pnp.cjs`/`.pnp.loader.mjs`).
+  - `yarn next build --webpack`: Compile & TypeScript pass (`✓ Compiled successfully in 3.8s`, `✓ Finished TypeScript in 1261ms`, `✓ Collecting page data using 7 workers in 377ms`), thoát mã `1` ở bước prerender `/supabase-test` do lỗi sẵn có `Error: supabaseUrl is required.` (ngoài scope).
+  - `yarn next build --turbopack`: **Exit 1** — vẫn lỗi Yarn 3.8.7 PnP (`Error: Could not find the Next.js package (next/package.json)`).
 - **Mã thừa từ Supabase:** Tồn tại `src/lib/supabase.ts`, route `src/app/supabase-test/page.tsx` và package `@supabase/supabase-js` trong `package.json` dù ứng dụng dùng hoàn toàn Firebase.
 - **Reload cứng khi xóa truyện (`src/app/story/[id]/page.tsx`):** `deleteStory` dùng `window.location.href = "/"` thay vì `router.push("/")`, làm mất `memoryCache`.
 
@@ -83,6 +90,7 @@
 - **Cần làm tiếp (`[TODO]`):**
   - *(Chờ Architect bổ sung specs)*
 - **Đã hoàn thành (`[DONE]`):**
+  - Nâng cấp dependency theo 3 nhóm bằng Yarn 3.8.7 (PnP): `next` `16.0.10 -> ^16.5.3`, `react`/`react-dom` `"latest" (19.2.1) -> ^19.3.1`, `@types/react` `19.2.7 -> ^19.3.4`, `@types/react-dom` `19.2.3 -> ^19.3.0`, `tailwindcss`/`@tailwindcss/postcss` `4.1.17 -> ~4.2.4` (tránh lỗi PnP `conditions` ở `4.3.5`), `eslint-config-next` `"latest" (16.0.7) -> ^16.5.3`, `eslint` `9.39.1 -> ^9.39.5` (giữ nhánh 9 do peer dep plugin), `@types/node` `20.19.25 -> ^20.19.43`, `firebase` `12.6.0 -> ^13.5.1`; giữ `typescript` `^5` (`5.9.3`) và bỏ qua `@supabase/supabase-js`.
   - Gỡ hoàn toàn đăng nhập Google (Firebase Auth), tách nút "+ Thêm truyện" vào `src/components/SiteHeader.tsx`, mở CRUD truyện/chương không phụ thuộc đăng nhập ở `src/app/page.tsx` và `src/app/story/[id]/page.tsx`, dọn `src/lib/firebase.ts`, xóa `src/components/AuthButton.tsx` (giữ nguyên `createdBy?: string` optional trong `src/types/story.ts`).
   - `76d72d7`: Thêm xác nhận dirty state khi đóng modal thêm/sửa chương (`src/app/story/[id]/page.tsx`).
   - `e5c6d4a`: Thêm component `QuickScrollButtons` vào trang chi tiết truyện (`src/components/QuickScrollButtons.tsx`, `src/app/story/[id]/page.tsx`).
