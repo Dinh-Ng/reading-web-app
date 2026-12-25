@@ -3,7 +3,16 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
-import { collection, deleteDoc, doc, getDoc, getDocs, updateDoc, addDoc, serverTimestamp } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  updateDoc,
+  writeBatch,
+} from "firebase/firestore";
 import type { Story, Chapter } from "@/types/story";
 import { getReadingProgress } from "@/lib/reading-progress";
 import type { ReadingProgress } from "@/types/reading-progress";
@@ -13,6 +22,20 @@ import {
   updateCachedChapterCount,
 } from "@/lib/stories-cache";
 import QuickScrollButtons from "@/components/QuickScrollButtons";
+
+const hasValidChapterCount = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0;
+
+const sortChapters = (list: Chapter[]): Chapter[] => {
+  return [...list].sort((a, b) => {
+    const ai = a.index ?? Number.MAX_SAFE_INTEGER;
+    const bi = b.index ?? Number.MAX_SAFE_INTEGER;
+    if (ai !== bi) return ai - bi;
+    const at = a.title?.toString() ?? "";
+    const bt = b.title?.toString() ?? "";
+    return at.localeCompare(bt);
+  });
+};
 
 export default function StoryPage() {
   const { id } = useParams<{ id: string }>();
@@ -57,22 +80,31 @@ export default function StoryPage() {
         }
         const ref = doc(db, "stories", id);
         const s = await getDoc(ref);
+        let loadedStory: Story | null = null;
         if (s.exists()) {
           const data = s.data() as Omit<Story, "id">;
-          setStory({ id: s.id, ...data });
+          loadedStory = { id: s.id, ...data };
+          setStory(loadedStory);
         }
         const chCol = collection(db, "stories", id, "chapters");
         const snap = await getDocs(chCol);
-        const list: Chapter[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chapter, "id">) }));
-        list.sort((a, b) => {
-          const ai = a.index ?? Number.MAX_SAFE_INTEGER;
-          const bi = b.index ?? Number.MAX_SAFE_INTEGER;
-          if (ai !== bi) return ai - bi;
-          const at = a.title?.toString() ?? "";
-          const bt = b.title?.toString() ?? "";
-          return at.localeCompare(bt);
-        });
+        const list = sortChapters(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chapter, "id">) }))
+        );
         setChapters(list);
+
+        if (
+          loadedStory &&
+          (!hasValidChapterCount(loadedStory.chapterCount) || loadedStory.chapterCount !== list.length)
+        ) {
+          updateCachedChapterCount(loadedStory.id, list.length);
+          setStory({ ...loadedStory, chapterCount: list.length });
+          try {
+            await updateDoc(ref, { chapterCount: list.length });
+          } catch (syncError) {
+            console.warn(`[Firestore] Sync chapterCount failed for ${loadedStory.id}:`, syncError);
+          }
+        }
       } finally {
         setLoading(false);
       }
@@ -230,21 +262,26 @@ export default function StoryPage() {
 
       const chapterData = { title, content, index };
       const chaptersRef = collection(db, "stories", story.id, "chapters");
-      await addDoc(chaptersRef, chapterData);
-      await updateDoc(doc(db, "stories", story.id), { updatedAt: serverTimestamp() });
+      const newChapterRef = doc(chaptersRef);
+      const nextCount = chapters.length + 1;
 
-      const snap = await getDocs(chaptersRef);
-      const list: Chapter[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chapter, "id">) }));
-      list.sort((a, b) => {
-        const ai = a.index ?? Number.MAX_SAFE_INTEGER;
-        const bi = b.index ?? Number.MAX_SAFE_INTEGER;
-        if (ai !== bi) return ai - bi;
-        const at = a.title?.toString() ?? "";
-        const bt = b.title?.toString() ?? "";
-        return at.localeCompare(bt);
+      const batch = writeBatch(db);
+      batch.set(newChapterRef, chapterData);
+      batch.update(doc(db, "stories", story.id), {
+        chapterCount: nextCount,
+        updatedAt: serverTimestamp(),
       });
-      setChapters(list);
-      updateCachedChapterCount(story.id, list.length);
+      await batch.commit();
+
+      const now = Date.now();
+      const updatedChapters = sortChapters([
+        ...chapters,
+        { id: newChapterRef.id, ...chapterData },
+      ]);
+      setChapters(updatedChapters);
+      setStory({ ...story, chapterCount: nextCount, updatedAt: now });
+      updateCachedStory(story.id, { chapterCount: nextCount, updatedAt: now });
+      updateCachedChapterCount(story.id, nextCount);
       closeChapterModal(true);
     } catch (e) {
       setActionError(formatFirestoreError("createChapter", e));
@@ -298,11 +335,22 @@ export default function StoryPage() {
     setActionError(null);
     try {
       const chapterRef = doc(db, "stories", story.id, "chapters", chapterId);
-      await deleteDoc(chapterRef);
-      await updateDoc(doc(db, "stories", story.id), { updatedAt: serverTimestamp() });
+      const nextCount = Math.max(0, chapters.length - 1);
+
+      const batch = writeBatch(db);
+      batch.delete(chapterRef);
+      batch.update(doc(db, "stories", story.id), {
+        chapterCount: nextCount,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+
+      const now = Date.now();
       const updatedChapters = chapters.filter((c) => c.id !== chapterId);
       setChapters(updatedChapters);
-      updateCachedChapterCount(story.id, updatedChapters.length);
+      setStory({ ...story, chapterCount: nextCount, updatedAt: now });
+      updateCachedStory(story.id, { chapterCount: nextCount, updatedAt: now });
+      updateCachedChapterCount(story.id, nextCount);
     } catch (error) {
       const message = formatFirestoreError("deleteChapter", error);
       setActionError(message);

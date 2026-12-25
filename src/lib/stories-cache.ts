@@ -61,6 +61,9 @@ export function removeCachedStory(storyId: string): void {
 export function updateCachedChapterCount(storyId: string, count: number): void {
   if (!memoryCache) return;
   memoryCache.chapterCounts.set(storyId, count);
+  memoryCache.stories = memoryCache.stories.map((s) =>
+    s.id === storyId ? { ...s, chapterCount: count } : s
+  );
 }
 
 /**

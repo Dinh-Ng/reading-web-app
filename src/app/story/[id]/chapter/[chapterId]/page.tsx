@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { db } from "@/lib/firebase";
-import { collection, doc, getDoc, getDocs, orderBy, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import type { Chapter, Story } from "@/types/story";
 import ChapterContent from "@/components/ChapterContent";
 import { saveReadingProgress, getReadingProgress } from "@/lib/reading-progress";
@@ -17,42 +17,77 @@ export default function ChapterPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+
     const load = async () => {
+      setLoading(true);
+      setPrevChapter(null);
+      setNextChapter(null);
+
       try {
         if (!db) {
-          setLoading(false);
+          if (!cancelled) setLoading(false);
           return;
         }
         const storyRef = doc(db, "stories", id);
         const s = await getDoc(storyRef);
+        if (cancelled) return;
         if (s.exists()) setStory({ id: s.id, ...(s.data() as Omit<Story, "id">) });
 
         const chapRef = doc(storyRef, "chapters", chapterId);
         const c = await getDoc(chapRef);
+        if (cancelled) return;
         if (c.exists()) {
           const current = { id: c.id, ...(c.data() as Omit<Chapter, "id">) } as Chapter;
           setChapter(current);
-          const idx = current.index ?? null;
-          if (idx != null) {
-            const chCol = collection(storyRef, "chapters");
-            const prevSnap = await getDocs(query(chCol, where("index", "==", idx - 1)));
-            const nextSnap = await getDocs(query(chCol, where("index", "==", idx + 1)));
-            setPrevChapter(prevSnap.docs[0] ? ({ id: prevSnap.docs[0].id, ...(prevSnap.docs[0].data() as Omit<Chapter, "id">) } as Chapter) : null);
-            setNextChapter(nextSnap.docs[0] ? ({ id: nextSnap.docs[0].id, ...(nextSnap.docs[0].data() as Omit<Chapter, "id">) } as Chapter) : null);
+          const idx = current.index;
+          const chCol = collection(storyRef, "chapters");
+
+          if (typeof idx === "number" && Number.isFinite(idx)) {
+            const [prevSnap, nextSnap] = await Promise.all([
+              getDocs(query(chCol, where("index", "<", idx), orderBy("index", "desc"), limit(1))),
+              getDocs(query(chCol, where("index", ">", idx), orderBy("index", "asc"), limit(1))),
+            ]);
+            if (cancelled) return;
+            setPrevChapter(
+              prevSnap.docs[0]
+                ? ({ id: prevSnap.docs[0].id, ...(prevSnap.docs[0].data() as Omit<Chapter, "id">) } as Chapter)
+                : null
+            );
+            setNextChapter(
+              nextSnap.docs[0]
+                ? ({ id: nextSnap.docs[0].id, ...(nextSnap.docs[0].data() as Omit<Chapter, "id">) } as Chapter)
+                : null
+            );
           } else {
-            const chCol = collection(storyRef, "chapters");
-            const ordered = await getDocs(query(chCol, orderBy("index", "asc")));
-            const list = ordered.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chapter, "id">) } as Chapter));
+            const allSnap = await getDocs(chCol);
+            if (cancelled) return;
+            const list = allSnap.docs
+              .map((d) => ({ id: d.id, ...(d.data() as Omit<Chapter, "id">) } as Chapter))
+              .sort((a, b) => {
+                const ai = a.index ?? Number.MAX_SAFE_INTEGER;
+                const bi = b.index ?? Number.MAX_SAFE_INTEGER;
+                if (ai !== bi) return ai - bi;
+                const at = a.title?.toString() ?? "";
+                const bt = b.title?.toString() ?? "";
+                return at.localeCompare(bt);
+              });
             const pos = list.findIndex((x) => x.id === chapterId);
             setPrevChapter(pos > 0 ? list[pos - 1] : null);
             setNextChapter(pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null);
           }
+        } else {
+          setChapter(null);
         }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     load();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id, chapterId]);
 
   // Save reading progress when chapter loads and on scroll

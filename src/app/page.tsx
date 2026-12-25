@@ -2,7 +2,15 @@
 import Link from "next/link";
 import { useEffect, useState, useMemo } from "react";
 import { db } from "@/lib/firebase";
-import { addDoc, collection, getDocs, serverTimestamp, getCountFromServer } from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  doc,
+  getCountFromServer,
+  getDocs,
+  serverTimestamp,
+  updateDoc,
+} from "firebase/firestore";
 
 import type { Story } from "@/types/story";
 import { getAllReadingProgress } from "@/lib/reading-progress";
@@ -13,6 +21,9 @@ import {
   saveHomeScrollPosition,
   getHomeScrollPosition,
 } from "@/lib/stories-cache";
+
+const hasValidChapterCount = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0;
 
 export default function Home() {
   const [stories, setStories] = useState<Story[]>(() => getCachedStories()?.stories ?? []);
@@ -46,25 +57,45 @@ export default function Home() {
         }
         const snap = await getDocs(collection(db, "stories"));
         const items: Story[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Story, "id">) }));
-        setStories(items);
 
-        if (db) {
-          const firestore = db;
-          const counts = new Map<string, number>();
+        const firestore = db;
+        const newCounts = new Map<string, number>();
+        const storiesMissingCount: Story[] = [];
+
+        for (const story of items) {
+          if (hasValidChapterCount(story.chapterCount)) {
+            newCounts.set(story.id, story.chapterCount);
+          } else {
+            storiesMissingCount.push(story);
+          }
+        }
+
+        if (storiesMissingCount.length > 0) {
           await Promise.all(
-            items.map(async (story) => {
+            storiesMissingCount.map(async (story) => {
               try {
                 const chaptersRef = collection(firestore, "stories", story.id, "chapters");
                 const countSnapshot = await getCountFromServer(chaptersRef);
-                counts.set(story.id, countSnapshot.data().count);
+                const count = countSnapshot.data().count;
+                newCounts.set(story.id, count);
+                story.chapterCount = count;
+
+                // Best-effort lazy backfill for legacy stories without chapterCount
+                try {
+                  await updateDoc(doc(firestore, "stories", story.id), { chapterCount: count });
+                } catch (backfillErr) {
+                  console.warn(`[Firestore] Lazy backfill chapterCount failed for ${story.id}:`, backfillErr);
+                }
               } catch {
-                counts.set(story.id, 0);
+                newCounts.set(story.id, 0);
               }
             })
           );
-          setChapterCounts(counts);
-          setCachedStories(items, counts);
         }
+
+        setStories(items);
+        setChapterCounts(newCounts);
+        setCachedStories(items, newCounts);
       } catch (err) {
         console.error("Error fetching stories:", err);
       } finally {
@@ -107,24 +138,71 @@ export default function Home() {
     if (!title) return;
 
     setSubmitError(null);
-    const storyData: Omit<Story, "id" | "createdBy"> = { title, createdAt: serverTimestamp() };
+    const storyData: Omit<Story, "id" | "createdBy"> = {
+      title,
+      chapterCount: 0,
+      createdAt: serverTimestamp(),
+    };
     if (newAuthor.trim()) storyData.author = newAuthor.trim();
     if (newAuthorLink.trim()) storyData.authorLink = newAuthorLink.trim();
     if (newSource.trim()) storyData.source = newSource.trim();
 
     try {
-      await addDoc(collection(db, "stories"), storyData);
+      const firestore = db;
+      const docRef = await addDoc(collection(firestore, "stories"), storyData);
+
+      const newStory: Story = {
+        id: docRef.id,
+        title,
+        chapterCount: 0,
+        createdAt: Date.now(),
+        ...(newAuthor.trim() ? { author: newAuthor.trim() } : {}),
+        ...(newAuthorLink.trim() ? { authorLink: newAuthorLink.trim() } : {}),
+        ...(newSource.trim() ? { source: newSource.trim() } : {}),
+      };
+
+      const nextStories = [...stories, newStory];
+      const newCounts = new Map<string, number>();
+      const missingIds: string[] = [];
+
+      for (const s of stories) {
+        if (hasValidChapterCount(s.chapterCount)) {
+          newCounts.set(s.id, s.chapterCount);
+        } else {
+          const existingCount = chapterCounts.get(s.id);
+          if (hasValidChapterCount(existingCount)) {
+            newCounts.set(s.id, existingCount);
+          } else {
+            missingIds.push(s.id);
+          }
+        }
+      }
+
+      if (missingIds.length > 0) {
+        await Promise.all(
+          missingIds.map(async (storyId) => {
+            try {
+              const chaptersRef = collection(firestore, "stories", storyId, "chapters");
+              const countSnapshot = await getCountFromServer(chaptersRef);
+              newCounts.set(storyId, countSnapshot.data().count);
+            } catch {
+              newCounts.set(storyId, 0);
+            }
+          })
+        );
+      }
+
+      newCounts.set(docRef.id, 0);
+
+      setStories(nextStories);
+      setChapterCounts(newCounts);
+      setCachedStories(nextStories, newCounts);
 
       setNewTitle("");
       setNewAuthor("");
       setNewAuthorLink("");
       setNewSource("");
       setIsModalOpen(false);
-
-      const snap = await getDocs(collection(db, "stories"));
-      const items: Story[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Story, "id">) }));
-      setStories(items);
-      setCachedStories(items, chapterCounts);
     } catch (error: unknown) {
       const code =
         typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"

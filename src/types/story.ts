@@ -7,6 +7,7 @@ export type Story = {
   author?: string;
   authorLink?: string;
   source?: string;
+  chapterCount?: number;
 };
 
 export type Chapter = {
